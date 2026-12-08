@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2b1d5c">
+<meta name="description" content="Wild Rush - a colorful 3D cartoon endless runner. Pick a character, dodge obstacles, escape the monsters and grab the cash!">
+<title>Wild Rush - Endless Runner</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffc928' stroke='%23b8860b' stroke-width='4'/%3E%3Ctext x='32' y='43' font-size='32' text-anchor='middle' fill='%23b8860b' font-family='Arial' font-weight='bold'%3E%24%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="ui">
+
+  <!-- ============ LOADING ============ -->
+  <div id="scr-loading" class="screen active">
+    <div class="logo small">WILD<span>RUSH</span></div>
+    <div class="spinner"></div>
+  </div>
+
+  <!-- ============ OPENING FLYOVER ============ -->
+  <div id="scr-open" class="screen">
+    <div class="open-wrap"><div id="open-cap" class="open-cap"></div><div id="open-sub" class="open-sub"></div></div>
+    <div class="hint">Tap to skip</div>
+  </div>
+
+  <!-- ============ MAIN MENU ============ -->
+  <div id="scr-menu" class="screen">
+    <div class="topbar">
+      <div class="pill"><i class="coin-ico"></i><b id="menu-money">0</b></div>
+      <div class="pill">Best <b id="menu-best">0</b></div>
+    </div>
+    <div class="menu-left">
+      <h1 class="logo">WILD<span>RUSH</span></h1>
+      <p class="subtitle">Run through the Internet! Dodge! Grab the cash!</p>
+      <button class="btn big green" id="btn-play">&#9654; PLAY</button>
+      <button class="btn blue" id="btn-chars">Characters</button>
+      <button class="btn orange" id="btn-shop">Shop</button>
+      <button class="btn purple" id="btn-settings">Settings</button>
+    </div>
+    <div class="hint desktop-only">Arrows / WASD to move &middot; Space to jump &middot; S to slide</div>
+    <div class="hint touch-only">Swipe to move, jump and slide</div>
+  </div>
+
+  <!-- ============ CHARACTER SELECT ============ -->
+  <div id="scr-select" class="screen">
+    <div class="topbar">
+      <button class="btn small" id="sel-back">&#9664; Back</button>
+      <div class="pill"><i class="coin-ico"></i><b class="money-val">0</b></div>
+    </div>
+    <button class="arrow left" id="sel-prev" aria-label="Previous character">&#9664;</button>
+    <button class="arrow right" id="sel-next" aria-label="Next character">&#9654;</button>
+    <div class="select-bottom">
+      <div class="char-info">
+        <h2 id="sel-name">Rocco</h2>
+        <div class="char-tag" id="sel-tag">The Wild Boy</div>
+        <p id="sel-desc"></p>
+        <div class="perk" id="sel-perk"></div>
+      </div>
+      <div class="char-cards" id="char-cards"></div>
+      <button class="btn big green" id="sel-play">&#9654; PLAY</button>
+    </div>
+  </div>
+
+  <!-- ============ SHOP ============ -->
+  <div id="scr-shop" class="screen">
+    <div class="topbar">
+      <button class="btn small" id="shop-back">&#9664; Back</button>
+      <h2 class="screen-title">SHOP</h2>
+      <div class="pill"><i class="coin-ico"></i><b class="money-val">0</b></div>
+    </div>
+    <div class="shop-panel">
+      <div class="shop-who">
+        <button class="btn tiny" id="shop-prev">&#9664;</button>
+        <span>Dressing: <b id="shop-char-name">Rocco</b></span>
+        <button class="btn tiny" id="shop-next">&#9654;</button>
+      </div>
+      <div class="tabs">
+        <button class="tab active" data-tab="up">Upgrades</button>
+        <button class="tab" data-tab="hat">Hats</button>
+        <button class="tab" data-tab="outfit">Outfits</button>
+      </div>
+      <div class="grid" id="shop-grid"></div>
+    </div>
+  </div>
+
+  <!-- ============ SETTINGS ============ -->
+  <div id="scr-settings" class="screen dim">
+    <div class="card">
+      <h2>Settings</h2>
+      <div class="row"><span>Sound effects</span><button class="toggle" id="set-sfx"></button></div>
+      <div class="row"><span>Music</span><button class="toggle" id="set-music"></button></div>
+      <div class="row"><span>Graphics</span><button class="toggle" id="set-quality"></button></div>
+      <div class="row"><span>Erase all progress</span><button class="toggle danger" id="set-reset">Reset</button></div>
+      <button class="btn green" id="set-close">Done</button>
+    </div>
+  </div>
+
+  <!-- ============ HUD ============ -->
+  <div id="hud" class="screen hud">
+    <div class="hud-left">
+      <div class="hud-score"><small>SCORE</small><b id="hud-score">0</b></div>
+      <div class="pill money" id="hud-money-pill"><i class="coin-ico"></i><b id="hud-money">0</b></div>
+      <div class="hud-dist"><span id="hud-dist">0</span> m</div>
+    </div>
+    <button class="icon-btn" id="btn-pause" aria-label="Pause">&#10074;&#10074;</button>
+    <div class="hud-power">
+      <div class="pw" id="pw-magnet"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M5 3v9a7 7 0 0 0 14 0V3h-4v9a3 3 0 0 1-6 0V3z" fill="#ff4d4d" stroke="#fff" stroke-width="1"/><path d="M5 3h4v4H5zM15 3h4v4h-4z" fill="#eee"/></svg><div class="bar"><i></i></div></div>
+      <div class="pw" id="pw-shield"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="#35c2ff" stroke="#fff" stroke-width="1.4"/></svg><div class="bar"><i style="width:100%"></i></div></div>
+    </div>
+    <div id="toast"></div>
+    <div id="banner"></div>
+    <div id="warn"><span>!</span></div>
+  </div>
+
+  <!-- ============ PAUSE ============ -->
+  <div id="scr-pause" class="screen dim">
+    <div class="card">
+      <h2>Paused</h2>
+      <button class="btn big green" id="btn-resume">&#9654; Resume</button>
+      <button class="btn orange" id="btn-restart">Restart</button>
+      <button class="btn purple" id="btn-quit">Main Menu</button>
+    </div>
+  </div>
+
+  <!-- ============ GAME OVER ============ -->
+  <div id="scr-over" class="screen dim">
+    <div class="card over-card">
+      <h2 id="over-title">Caught!</h2>
+      <p id="over-sub" class="sub"></p>
+      <div id="over-new">NEW BEST!</div>
+      <div class="stats">
+        <div><small>Score</small><b id="over-score">0</b></div>
+        <div><small>Distance</small><b><span id="over-dist">0</span> m</b></div>
+        <div><small>Money</small><b><i class="coin-ico"></i><span id="over-money">0</span></b></div>
+        <div><small>Best</small><b id="over-best">0</b></div>
+      </div>
+      <button class="btn big green" id="btn-again">&#8635; Play Again</button>
+      <div class="btn-row">
+        <button class="btn orange" id="btn-over-shop">Shop</button>
+        <button class="btn purple" id="btn-over-menu">Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="fade"></div>
+  <div id="nogl"><div class="card"><h2>Oops!</h2><p>Your browser could not start 3D graphics (WebGL). Please try an up-to-date Chrome, Edge, Firefox or Safari.</p></div></div>
+</div>
+
+<script src="js/three.min.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/world.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
