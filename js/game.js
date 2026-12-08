@@ -610,19 +610,33 @@
     { id: 'coin', name: 'Coin Boost', desc: 'Every coin is worth more money.', max: 5, price: [200, 400, 700, 1000, 1500], fmt: function (l) { return 'x' + (1 + 0.2 * l).toFixed(1); } },
     { id: 'shield', name: 'Starting Shield', desc: 'Begin every run protected by a shield.', max: 1, price: [400], fmt: function (l) { return l ? 'On' : 'Off'; } }
   ];
-  var OUTFIT_PRICE = [0, 250, 400];
+  var OUTFIT_PRICE = [0, 250, 400, 450, 550, 750];
+  // "Try on": shows an item on the character before buying; nothing is bought or saved
+  var pv = null;
+  function previewItem(kind, val) {
+    endPreview(); var eq = save.equip[sel];
+    if (kind === 'outfit') { var o = eq.outfit; eq.outfit = val; buildModel(sel); eq.outfit = o; } else models[sel].setHat(val);
+    pv = { kind: kind, sel: sel };
+  }
+  function endPreview() {
+    if (!pv) return; var eq = save.equip[pv.sel], k = pv; pv = null;
+    if (k.kind === 'outfit') buildModel(k.sel); else models[k.sel].setHat(eq.hat);
+  }
   function denied(btn) { A.sfx.deny(); btn.classList.remove('shake'); void btn.offsetWidth; btn.classList.add('shake'); }
   function renderShop() {
+    endPreview();
     var grid = $('shop-grid'), tabs = document.querySelectorAll('.tab'), i;
     for (i = 0; i < tabs.length; i++) tabs[i].classList.toggle('active', tabs[i].dataset.tab === shopTab);
     grid.innerHTML = '';
     var eq = save.equip[sel];
-    function card(title, desc, pips, btnHtml, btnClass, disabled, onclick, equipped) {
+    function card(title, desc, pips, btnHtml, btnClass, disabled, onclick, equipped, tryFn) {
       var d = document.createElement('div'); d.className = 'item' + (equipped ? ' equipped' : '');
       d.innerHTML = '<h4>' + title + '</h4><p>' + desc + '</p>';
       if (pips) { var l = document.createElement('div'); l.className = 'lvl'; for (var k = 0; k < pips.max; k++) l.innerHTML += '<i class="' + (k < pips.lvl ? 'on' : '') + '"></i>'; d.appendChild(l); }
       var b = document.createElement('button'); b.className = 'btn ' + btnClass; b.innerHTML = btnHtml; if (disabled) b.disabled = true;
-      b.onclick = function () { onclick(b); }; d.appendChild(b); grid.appendChild(d);
+      b.onclick = function () { onclick(b); }; d.appendChild(b);
+      if (tryFn) { var tb = document.createElement('button'); tb.className = 'btn tiny'; tb.textContent = 'Try on'; tb.onclick = function () { A.sfx.click(); tryFn(); toast('Preview - buy it to keep it!', 1300); }; d.appendChild(tb); }
+      grid.appendChild(d);
     }
     var coin = '<i class="coin-ico"></i>';
     if (shopTab === 'up') UPGRADES.forEach(function (u) {
@@ -639,7 +653,7 @@
         on ? 'Equipped' : owned ? 'Equip' : 'Buy ' + coin + h.price, on ? 'purple' : owned ? 'blue' : 'green', on, function (btn) {
           if (!owned) { if (save.money < h.price) return denied(btn); save.money -= h.price; save.hats[h.id] = true; A.sfx.buy(); } else A.sfx.click();
           eq.hat = h.id; models[sel].setHat(h.id); writeSave(); refreshMoney(); renderShop();
-        }, on);
+        }, on, owned ? null : function () { previewItem('hat', h.id); });
     });
     else G.CHARS[sel].outfits.forEach(function (o, oi) {
       var key = sel + ':' + oi, owned = !!save.outfits[key], on = eq.outfit === oi, price = OUTFIT_PRICE[oi];
@@ -647,7 +661,7 @@
         on ? 'Wearing' : owned ? 'Wear' : 'Buy ' + coin + price, on ? 'purple' : owned ? 'blue' : 'green', on, function (btn) {
           if (!owned) { if (save.money < price) return denied(btn); save.money -= price; save.outfits[key] = true; A.sfx.buy(); } else A.sfx.click();
           eq.outfit = oi; buildModel(sel); writeSave(); refreshMoney(); renderShop();
-        }, on);
+        }, on, owned ? null : function () { previewItem('outfit', oi); });
     });
   }
   function refreshShop() { if (mode === 'shop') renderShop(); }
@@ -678,7 +692,7 @@
     $('sel-prev').onclick = function () { A.unlock(); setChar((sel + 2) % 3); };
     $('sel-next').onclick = function () { A.unlock(); setChar((sel + 1) % 3); };
     $('sel-play').onclick = function () { click(); startPlay(); };
-    $('shop-back').onclick = function () { click(); mode = 'menu'; show(['scr-menu']); };
+    $('shop-back').onclick = function () { click(); endPreview(); mode = 'menu'; show(['scr-menu']); };
     $('shop-prev').onclick = function () { A.unlock(); setChar((sel + 2) % 3); };
     $('shop-next').onclick = function () { A.unlock(); setChar((sel + 1) % 3); };
     var tabs = document.querySelectorAll('.tab');

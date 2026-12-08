@@ -77,21 +77,30 @@
       outfits: [
         { name: 'Jungle', top: 0x3bb54a, short: 0xc98a4b, hair: 0xff7a1a, band: 0xe53935, belt: 0x7b4a22 },
         { name: 'Lava', top: 0xe53935, short: 0x3a2a5a, hair: 0x3a2417, band: 0xffd54a, belt: 0xffd54a },
-        { name: 'Frost', top: 0x35b8ff, short: 0xf4f9ff, hair: 0xdff5ff, band: 0x7c4dff, belt: 0x4a5a8a }] },
+        { name: 'Frost', top: 0x35b8ff, short: 0xf4f9ff, hair: 0xdff5ff, band: 0x7c4dff, belt: 0x4a5a8a },
+        { name: 'Hacker', top: 0x1b1b2e, short: 0x2e2e4a, hair: 0x6dff8e, band: 0x6dff8e, belt: 0x35e0ff },
+        { name: 'Neon Racer', top: 0xff4fd0, short: 0x1a1a40, hair: 0x35e0ff, band: 0xffe14a, belt: 0xff4fd0 },
+        { name: 'Gold Boss', top: 0xffd54a, short: 0x2a2a2a, hair: 0x1a1a1a, band: 0xffffff, belt: 0xe53935 }] },
     { id: 'girl', name: 'Zara', tag: 'The Wild Girl', color: '#a24bff', letter: 'Z',
       perk: 'Lightning feet: super fast lane changes', lane: 1.3,
       desc: 'Brave, bold and a little bit feral. Zara races through the jungle with her teal ponytail flying!',
       outfits: [
         { name: 'Tribal', top: 0xa24bff, skirt: 0xffb300, hair: 0x1ec8b9, band: 0xff5252, boot: 0x7b4a22 },
         { name: 'Sunset', top: 0xff5a8a, skirt: 0x3d2b8f, hair: 0x2e2250, band: 0xffd54a, boot: 0x3a2a5a },
-        { name: 'Forest', top: 0x2ecc71, skirt: 0x8d5a2b, hair: 0xff6d00, band: 0xffffff, boot: 0x4a3320 }] },
+        { name: 'Forest', top: 0x2ecc71, skirt: 0x8d5a2b, hair: 0xff6d00, band: 0xffffff, boot: 0x4a3320 },
+        { name: 'Cyber', top: 0x1b1b2e, skirt: 0x35e0ff, hair: 0xff4fd0, band: 0x6dff8e, boot: 0x2a2a60 },
+        { name: 'Pixel', top: 0x6dff8e, skirt: 0x7c4dff, hair: 0xffe14a, band: 0xff4fd0, boot: 0x1b1b2e },
+        { name: 'Royal', top: 0xffffff, skirt: 0xd4a017, hair: 0x4a2a1a, band: 0xa24bff, boot: 0xd4a017 }] },
     { id: 'little', name: 'Mimi', tag: 'The Cutie', color: '#ff6fae', letter: 'M',
       perk: 'Lucky charm: every coin is worth 10% more', coin: 1.1,
       desc: 'Small, sparkly and super cheerful. Mimi giggles all the way to the bank!',
       outfits: [
         { name: 'Candy', top: 0xff7eb6, bow: 0xffe14a, hair: 0xffc94d, shoe: 0xe8365d },
         { name: 'Sky', top: 0x5cc8ff, bow: 0xffffff, hair: 0x7a4a2b, shoe: 0x2b5fd9 },
-        { name: 'Mint', top: 0x5de0b0, bow: 0xff7eb6, hair: 0xff6f91, shoe: 0x7c4dff }] }
+        { name: 'Mint', top: 0x5de0b0, bow: 0xff7eb6, hair: 0xff6f91, shoe: 0x7c4dff },
+        { name: 'Galaxy', top: 0x4a2a9a, bow: 0x35e0ff, hair: 0xff4fd0, shoe: 0xffe14a },
+        { name: 'Bubblegum', top: 0xff9ecb, bow: 0x6dff8e, hair: 0x7c4dff, shoe: 0x35e0ff },
+        { name: 'Sunny', top: 0xffe14a, bow: 0xff4fd0, hair: 0x3a2417, shoe: 0xff7a1a }] }
   ];
 
   G.HATS = [
@@ -100,6 +109,8 @@
     { id: 'cap', name: 'Sporty Cap', price: 150 },
     { id: 'cat', name: 'Cat Ears', price: 200 },
     { id: 'top', name: 'Top Hat', price: 300 },
+    { id: 'headset', name: 'Gamer Headset', price: 260 },
+    { id: 'antenna', name: 'Wi-Fi Antenna', price: 350 },
     { id: 'crown', name: 'Golden Crown', price: 600 }
   ];
 
@@ -361,6 +372,16 @@
         var e = cone(R * 0.3, R * 0.55, 0x2b2b3a, o, 4); e.position.set(sx * R * 0.42, R * 1.18, -R * 0.1); e.rotation.z = -sx * 0.32; e.rotation.y = PI / 4; g.add(e);
         var ei = cone(R * 0.17, R * 0.35, 0xff8fb7, { cast: false }, 4); ei.position.set(sx * R * 0.42, R * 1.14, -R * 0.02); ei.rotation.z = -sx * 0.32; ei.rotation.y = PI / 4; g.add(ei);
       });
+    } else if (id === 'headset') {
+      var arc = G.mk(new THREE.TorusGeometry(R * 1.05, R * 0.07, 8, 24, PI), 0x2b2b3a, { outline: 0.02, cast: false }); arc.position.y = R * 0.02; g.add(arc);
+      [-1, 1].forEach(function (sx) { var cup = put(cyl(R * 0.3, R * 0.3, R * 0.24, 0xff4fd0, o, 14), sx * R * 1.07, 0, 0); cup.rotation.z = PI / 2; g.add(cup); });
+      var mic = put(cyl(R * 0.03, R * 0.03, R * 0.62, 0x2b2b3a, { cast: false }, 6), R * 0.98, -R * 0.35, R * 0.34); mic.rotation.x = 0.9; g.add(mic);
+      g.add(put(sphere(R * 0.09, 0x6dff8e, 1, 1, 1, { cast: false }), R * 0.98, -R * 0.62, R * 0.62));
+    } else if (id === 'antenna') {
+      g.add(put(cyl(R * 0.04, R * 0.04, R * 0.8, 0xcfd8dc, o, 6), 0, R * 1.3, 0));
+      g.add(put(cyl(R * 0.2, R * 0.26, R * 0.14, 0x2b2b3a, o, 12), 0, R * 0.93, 0));
+      g.add(put(sphere(R * 0.12, 0x6dff8e, 1, 1, 1, { cast: false }), 0, R * 1.74, 0));
+      [0.28, 0.46].forEach(function (rr, k) { var w = torus(R * rr, R * 0.025, k ? 0x35e0ff : 0xff4fd0, { cast: false }); w.rotation.x = PI / 2; w.position.y = R * (1.55 + k * 0.12); g.add(w); });
     } else if (id === 'cap') {
       var dome = G.mk(new THREE.SphereGeometry(R * 1.08, 20, 12, 0, PI * 2, 0, PI * 0.42), 0x2f7bff, o); g.add(dome);
       g.add(put(sphere(R * 0.07, 0xffffff, 1, 1, 1, { cast: false }), 0, R * 1.08, 0));
