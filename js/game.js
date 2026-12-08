@@ -35,7 +35,7 @@
   function defSave() {
     return { money: 0, best: 0, char: 0, runs: 0, hats: { none: true }, outfits: { '0:0': true, '1:0': true, '2:0': true },
       equip: [{ hat: 'none', outfit: 0 }, { hat: 'none', outfit: 0 }, { hat: 'none', outfit: 0 }],
-      up: { magnet: 0, coin: 0, shield: 0 }, set: { sfx: true, music: true, quality: null } };
+      up: { magnet: 0, coin: 0, shield: 0 }, core: 0, missions: [{ k: 'pk', g: 30 }, { k: 'dist', g: 500 }, { k: 'cup', g: 1 }], set: { sfx: true, music: true, quality: null } };
   }
   function merge(d, s) { for (var k in s) { if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k]) && d[k] && typeof d[k] === 'object') merge(d[k], s[k]); else d[k] = s[k]; } }
   function loadSave() {
@@ -47,6 +47,36 @@
   }
   var save = loadSave();
   function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { } }
+
+  /* ---------------- DATA CORE + MISSIONS ---------------- */
+  // Packets you collect are uploaded to the Data Core after every run. The core levels up and pays bonus credits.
+  var MDEF = {
+    pk:   { t: function (n) { return 'Collect ' + n + ' data packets in one run'; }, v: function () { return R.coinPts; }, g: [30, 50, 80, 120, 180, 260], r: function (g) { return g * 2; } },
+    dist: { t: function (n) { return 'Run ' + n + ' m in one run'; }, v: function () { return Math.floor(R.dist); }, g: [500, 900, 1400, 2000, 3000], r: function (g) { return Math.round(g / 10); } },
+    cup:  { t: function (n) { return 'Grab ' + n + ' cupcake' + (n > 1 ? 's' : '') + ' in one run'; }, v: function () { return R.cups || 0; }, g: [1, 2, 3, 4], r: function (g) { return g * 60; } }
+  };
+  function coreInfo() { var t = save.core || 0, L = 0, n = 100; while (t >= n) { t -= n; L++; n = 100 + 60 * L; } return { L: L, cur: t, need: n }; }
+  function renderCore() {
+    var box = $('core-box'); if (!box) return; var c = coreInfo();
+    var h = '<div class="core-top"><span>DATA CORE &middot; Level ' + c.L + '</span><span>' + c.cur + ' / ' + c.need + '</span></div><div class="core-bar"><i style="width:' + Math.round(c.cur / c.need * 100) + '%"></i></div>';
+    save.missions.forEach(function (m) { var d = MDEF[m.k]; h += '<div class="mis">&#9654; ' + d.t(m.g) + ' <b>+' + d.r(m.g) + '</b></div>'; });
+    box.innerHTML = h;
+  }
+  function coreReport() {
+    var lines = [], before = coreInfo().L;
+    save.core = (save.core || 0) + R.coinPts;
+    lines.push('<b>+' + R.coinPts + '</b> data packets uploaded to the Data Core');
+    var after = coreInfo().L;
+    if (after > before) { var bonus = 100 * after; save.money += bonus; lines.push('CORE LEVEL ' + after + '! Bonus <b>+' + bonus + '</b> credits'); }
+    save.missions.forEach(function (m, i) {
+      var d = MDEF[m.k];
+      if (d.v() >= m.g) {
+        var rw = d.r(m.g); save.money += rw; lines.push('Mission complete: ' + d.t(m.g) + ' <b>+' + rw + '</b>');
+        var nx = d.g.filter(function (x) { return x > m.g; })[0] || Math.round(m.g * 1.25); save.missions[i] = { k: m.k, g: nx };
+      }
+    });
+    return lines.join('<br>');
+  }
 
   /* ---------------- RENDERER / SCENE ---------------- */
   var canvas = $('game'), renderer;
@@ -116,6 +146,7 @@
   function vibrate(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { } }
   function refreshMoney() {
     $('menu-money').textContent = save.money; $('menu-best').textContent = save.best;
+    renderCore();
     var els = document.querySelectorAll('.money-val'); for (var i = 0; i < els.length; i++) els[i].textContent = save.money;
   }
   function click() { A.unlock(); A.sfx.click(); }
@@ -209,7 +240,7 @@
     scene.add(P.char.root);
     P.bubble = new THREE.Mesh(new THREE.SphereGeometry(1.15, 20, 14), new THREE.MeshBasicMaterial({ color: 0x35c2ff, transparent: true, opacity: 0.28, depthWrite: false }));
     P.bubble.position.y = 0.95; P.char.root.add(P.bubble); P.bubble.visible = P.shield;
-    R = { t: 0, dist: 0, startZ: ambZ, coinPts: 0, money: 0, score: 0, speed: ambSpeed, diff: 0, cause: '', bumpT: 0, slowT: 0, combo: 0, comboT: 0, dieT: 0, cams: 0, cupN: 0 };
+    R = { t: 0, dist: 0, startZ: ambZ, coinPts: 0, money: 0, score: 0, speed: ambSpeed, diff: 0, cause: '', bumpT: 0, slowT: 0, combo: 0, comboT: 0, dieT: 0, cams: 0, cupN: 0, cups: 0 };
     var types = G.ENEMY_TYPES.slice().sort(function () { return Math.random() - 0.5; });
     EN = { list: [G.buildEnemy(types[0]), G.buildEnemy(types[1])], x: [0, 0], gap: 18, gapT: 5, state: 'chase', stateT: 0, timer: 9, lead: 0, lockX: 0, second: false };
     EN.list.forEach(function (e) { scene.add(e.root); e.root.rotation.y = PI; });
@@ -413,9 +444,10 @@
   }
   function onPick(it) {
     var S = A.sfx;
+    if (it.type.indexOf('cup_') === 0) R.cups = (R.cups || 0) + 1;
     if (it.type === 'coin' || it.type === 'cash') {
       R.coinPts += it.value; R.money += it.value * P.coinMul * (P.speedT > 0 ? 2 : 1); R.comboT = 0.7;
-      if (it.type === 'cash') { S.cash(); world.burst(it.x, it.y, it.z, 0x3fd16a, 12, 5, 0.14); } else { S.coin(R.combo); R.combo++; world.burst(it.x, it.y, it.z, 0xffd23f, 5, 3); }
+      if (it.type === 'cash') { S.cash(); world.burst(it.x, it.y, it.z, 0xff4fd0, 12, 5, 0.14); } else { S.coin(R.combo); R.combo++; world.burst(it.x, it.y, it.z, 0x35e0ff, 5, 3); }
       var p = $('hud-money-pill'); if (time - lastBump > 0.12) { lastBump = time; p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); }
     } else if (it.type === 'magnet') { P.magnetT = P.magnetMax; S.power(); toast('Coin Magnet!', 1200); world.burst(it.x, it.y, it.z, 0xff4d4d, 14, 5); }
     else if (it.type === 'cup_pink') { P.godT = CONFIG.cupTime; S.power(); toast('Pink cupcake: INVINCIBLE for ' + CONFIG.cupTime + 's!', 1800); world.burst(it.x, it.y, it.z, 0xff5fb5, 22, 6); }
@@ -528,11 +560,11 @@
     mode = 'over'; overAngle = 0;
     R.score = Math.floor(R.dist + R.coinPts * CONFIG.scorePerCoin);
     var earned = Math.floor(R.money), isBest = R.score > save.best;
-    save.money += earned; if (isBest) save.best = R.score; save.runs++; writeSave();
+    save.money += earned; if (isBest) save.best = R.score; save.runs++; var rep = coreReport(); writeSave();
     var T = { caught: ['Gotcha!', 'The monsters caught you!'], crash: ['Ouch!', 'You crashed into an obstacle.'], bump: ['Wham!', 'You hit a wall and the monsters got you.'] }[R.cause];
     $('over-title').textContent = T[0]; $('over-sub').textContent = T[1];
     $('over-score').textContent = R.score; $('over-dist').textContent = Math.floor(R.dist); $('over-money').textContent = earned; $('over-best').textContent = save.best;
-    $('over-new').classList.toggle('show', isBest && R.score > 0);
+    $('over-extra').innerHTML = rep; $('over-new').classList.toggle('show', isBest && R.score > 0);
     refreshMoney(); show(['scr-over']);
   }
   function updateOver(dt) {

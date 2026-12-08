@@ -461,13 +461,12 @@
   P._makeItem = function (type) {
     var g = new THREE.Group(), it = { type: type, mesh: g, x: 0, y: 0, z: 0, spin: Math.random() * 6 };
     if (type === 'coin') {
-      var d = part('cyl', G.mat(0xffc928, { emissive: 0x8a5a00 }), 0.42, 0.1, 0.42, 0, 0, 0, 0.035); d.rotation.x = PI / 2; g.add(d);
-      var d2 = part('cyl', G.mat(0xffe27a, { emissive: 0x6a5000 }), 0.28, 0.13, 0.28, 0, 0, 0); d2.rotation.x = PI / 2; g.add(d2);
+      var d = part('box', G.mat(0x35e0ff, { emissive: 0x0a5a7a }), 0.4, 0.4, 0.4, 0, 0, 0, 0.03); d.rotation.set(0.5, 0.4, 0); g.add(d);   // data packet: glowing cube with a bright core
+      var d2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshBasicMaterial({ color: 0xeaffff })); d2.rotation.copy(d.rotation); g.add(d2);
       it.value = 1;
     } else if (type === 'cash') {
-      for (var i = 0; i < 3; i++) { var bill = part('box', G.mat(0x3fd16a, { emissive: 0x0b4a1c }), 0.8, 0.14, 0.4, 0, -0.14 + i * 0.15, 0, i === 0 ? 0.04 : 0); bill.rotation.y = (i - 1) * 0.12; g.add(bill); }
-      g.add(part('box', 0xf1ffd8, 0.16, 0.5, 0.44, 0, 0, 0));
-      g.add(part('sph', 0xffe14a, 0.13, 0.13, 0.05, 0, 0.15, 0.23));
+      for (var i = 0; i < 3; i++) { var blk = part('box', G.mat(i === 1 ? 0xff4fd0 : 0x35e0ff, { emissive: i === 1 ? 0x6a0f55 : 0x0a5a7a }), 0.62, 0.2, 0.62, 0, -0.26 + i * 0.26, 0, i === 0 ? 0.04 : 0); blk.rotation.y = i * 0.35; g.add(blk); }   // big data chunk: stack of blocks
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.9, 0.22), new THREE.MeshBasicMaterial({ color: 0xeaffff })));
       it.value = 10;
     } else if (type === 'magnet') {
       var arch = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.11, 10, 20, PI), G.mat(0xff3b4a, { emissive: 0x500000 })); arch.position.y = -0.05; g.add(arch);
