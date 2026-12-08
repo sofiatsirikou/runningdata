@@ -328,17 +328,17 @@
     if (!EN.second && d > 0.3) { EN.second = true; EN.list[1].root.visible = true; EN.x[1] = P.x; toast('Another monster joins the chase!', 1800); A.sfx.roar(); }
     if (EN.state === 'chase') {
       EN.gapT = base; EN.timer -= dt;
-      if (EN.timer <= 0 && R.t > 7) {
+      if (EN.timer <= 0 && R.t > 12) {
         EN.lead = EN.second && Math.random() < 0.5 ? 1 : 0;
         EN.lockX = LANE_X[Math.round(clamp(P.x / G.LANE + 1, 0, 2))];
-        EN.state = 'telegraph'; EN.stateT = lerp(1.0, 0.65, d); A.sfx.roar(); vibrate(40);
+        EN.state = 'telegraph'; EN.stateT = lerp(1.7, 1.2, d); A.sfx.roar(); vibrate(40);
       }
     } else if (EN.state === 'telegraph') {
       EN.gapT = base; EN.stateT -= dt;
       if (EN.stateT <= 0) { EN.state = 'lunge'; EN.stateT = 0.32; EN.gapT = 1.0; A.sfx.lunge(); }
     } else if (EN.state === 'lunge') {
       EN.stateT -= dt; EN.gapT = 1.0;
-      if (EN.gap < 2.0 && P.invuln <= 0 && P.y < 1.15 && Math.abs(P.x - EN.x[EN.lead]) < 1.05) { caught(); }
+      if (EN.gap < 1.6 && P.invuln <= 0 && P.y < 1.15 && Math.abs(P.x - EN.x[EN.lead]) < 1.05) { caught(); }
       else if (EN.stateT <= 0) { EN.state = 'recover'; EN.stateT = 0.9; if (mode === 'play') { toast('Dodged!', 900); R.coinPts += 10; } }
     } else if (EN.state === 'recover') {
       EN.gapT = base; EN.stateT -= dt;
