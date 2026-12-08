@@ -328,7 +328,7 @@
     if (!EN.second && d > 0.3) { EN.second = true; EN.list[1].root.visible = true; EN.x[1] = P.x; toast('Another monster joins the chase!', 1800); A.sfx.roar(); }
     if (EN.state === 'chase') {
       EN.gapT = base; EN.timer -= dt;
-      if (EN.timer <= 0 && R.t > 12) {
+      if (false && EN.timer <= 0) {
         EN.lead = EN.second && Math.random() < 0.5 ? 1 : 0;
         EN.lockX = LANE_X[Math.round(clamp(P.x / G.LANE + 1, 0, 2))];
         EN.state = 'telegraph'; EN.stateT = lerp(1.7, 1.2, d); A.sfx.roar(); vibrate(40);
