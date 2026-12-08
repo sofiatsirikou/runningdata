@@ -152,6 +152,24 @@
     });
   }
   function errMat() { return tmat('err', 256, 128, function (ctx, w, h) { ctx.fillStyle = '#3a0618'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#ff3b4a'; ctx.fillRect(0, 0, w, 10); ctx.fillRect(0, h - 10, w, 10); for (var i = 0; i < 8; i++) { ctx.fillStyle = 'rgba(53,224,255,0.35)'; ctx.fillRect(Math.random() * w, Math.random() * h, 60, 5); } txt(ctx, 'ERROR 404', w / 2, 50, 36, '#fff'); txt(ctx, 'PAGE NOT FOUND', w / 2, 94, 19, '#ffd23f'); }); }
+  function bannerMat(i) {
+    var T = ['FREE WIFI!!', 'YOU WON!!!', 'CLICK HERE', 'DOWNLOAD NOW', 'UPDATE NOW', 'SALE -90%'], C = ['#ffe14a', '#6dff8e', '#35e0ff', '#ff4fd0', '#ffb04a', '#ff6a6a'], k = ((i % 6) + 6) % 6;
+    return tmat('ban' + k, 256, 96, function (ctx, w, h) {
+      ctx.fillStyle = '#1b1060'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = C[k]; ctx.fillRect(0, 0, w, 8); ctx.fillRect(0, h - 8, w, 8);
+      for (var x = 0; x < w; x += 32) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x, 8, 16, h - 16); }
+      txt(ctx, T[k], w / 2, 52, 38, C[k]);
+    });
+  }
+  function rackMat() {
+    return tmat('rack', 128, 160, function (ctx, w, h) {
+      ctx.fillStyle = '#14122e'; ctx.fillRect(0, 0, w, h);
+      for (var r = 0; r < 7; r++) {
+        ctx.fillStyle = '#25235a'; ctx.fillRect(8, 8 + r * 21, w - 16, 17);
+        ctx.fillStyle = r % 3 === 0 ? '#ff3b4a' : '#6dff8e'; ctx.fillRect(14, 13 + r * 21, 8, 7);
+        ctx.fillStyle = '#35e0ff'; ctx.fillRect(30, 15 + r * 21, 50 + (r * 17) % 30, 3);
+      }
+    });
+  }
   function fireMat() { return tmat('fire', 256, 128, function (ctx, w, h) {
     ctx.fillStyle = '#2a0a08'; ctx.fillRect(0, 0, w, h);
     for (var r = 0; r < 4; r++) for (var c = -1; c < 5; c++) { var x = c * 64 + (r % 2 ? 32 : 0); ctx.fillStyle = r % 2 ? '#ff6a2a' : '#ff9a3a'; ctx.fillRect(x + 2, r * 32 + 2, 60, 28); }
@@ -398,14 +416,17 @@
   P._addObstacle = function (kind, lane, z, wallD) {
     var x = LANES[lane], g = new THREE.Group(), ob = { kind: kind, lane: lane, x: x, vz: 0, mesh: g, hw: 1.0, y0: 0, y1: 1, hd: 0.5, zc: z - 0.5 }, i, c;
     if (kind === 'low') {
-      var v = pick(['cubes', 'error', 'notif']);
-      if (v === 'cubes') { // glowing data cubes
-        var cols = [0x35e0ff, 0xff4fd0, 0xb6ff4a], em = [0x0b5a70, 0x70104f, 0x3a5a08];
-        for (i = -1; i <= 1; i++) {
-          g.add(part('box', G.mat(cols[i + 1], { emissive: em[i + 1] }), 0.62, 0.62, 0.62, i * 0.68, 0.31, 0, 0.05));
-          var sh = new THREE.Mesh(GEO.box, wireMat()); sh.scale.set(0.78, 0.78, 0.78); sh.position.set(i * 0.68, 0.31, 0); g.add(sh);
-        }
-        g.add(part('box', G.mat(0xffffff, { emissive: 0x666688 }), 0.38, 0.38, 0.38, 0, 0.81, 0, 0.04));
+      var v = pick(['usb', 'rack', 'error', 'notif']);
+      if (v === 'usb') { // giant USB stick lying across the lane
+        g.add(part('box', G.mat(0x35e0ff, { emissive: 0x0b5a70 }), 1.5, 0.6, 0.85, -0.2, 0.32, 0, 0.05));
+        g.add(part('box', 0xcfd8dc, 0.62, 0.4, 0.55, 0.85, 0.32, 0, 0.04));
+        g.add(part('box', 0x222244, 0.1, 0.16, 0.3, 0.85, 0.32, 0.3));
+        g.add(part('sph', 0x6dff8e, 0.12, 0.12, 0.12, -0.7, 0.66, 0.25, 0, true));
+        g.add(part('box', 0xffffff, 0.5, 0.05, 0.3, -0.2, 0.64, 0, 0, true));
+      } else if (v === 'rack') { // low server unit with blinking lights
+        g.add(part('box', G.mat(0x1c1c3c), 1.9, 0.9, 0.85, 0, 0.45, 0, 0.05));
+        for (i = 0; i < 4; i++) { g.add(part('box', i % 2 ? 0xff4fd0 : 0x35e0ff, 1.5, 0.06, 0.04, -0.1, 0.18 + i * 0.2, 0.44, 0, true)); }
+        g.add(part('sph', 0x6dff8e, 0.1, 0.1, 0.1, 0.78, 0.75, 0.44, 0, true)); g.add(part('sph', 0xff3b4a, 0.1, 0.1, 0.1, 0.78, 0.5, 0.44, 0, true));
       } else if (v === 'error') { // 404 error sign
         var dk = bmat(0x2a0a22);
         g.add(texBox(2.0, 0.95, 0.28, dk, errMat(), 0, 0.475, 0));
@@ -427,6 +448,11 @@
       body.add(part('sph', 0xffffff, 0.14, 0.17, 0.08, -0.17, 0.1, 0.46)); body.add(part('sph', 0xffffff, 0.14, 0.17, 0.08, 0.17, 0.1, 0.46));
       body.add(part('sph', 0x120a1f, 0.06, 0.08, 0.05, -0.17, 0.1, 0.52)); body.add(part('sph', 0x120a1f, 0.06, 0.08, 0.05, 0.17, 0.1, 0.52));
       ob.body = body; ob.hw = 0.6; ob.y1 = 1.1; ob.hd = 0.55; ob.zc = z - 0.55; ob.vz = 7;
+    } else if (kind === 'beam' && Math.random() < 0.65) { // ad banner stretched between two posts - slide under it
+      for (i = -1; i <= 1; i += 2) { g.add(part('cyl', 0x2a2a60, 0.14, 2.5, 0.14, i * 1.18, 1.25, 0, 0.05)); g.add(part('sph', 0x35e0ff, 0.2, 0.2, 0.2, i * 1.18, 2.55, 0, 0, true)); }
+      g.add(texBox(2.4, 0.95, 0.12, bmat(0x1b1060), bannerMat(Math.floor(Math.random() * 6)), 0, 1.55, 0));
+      g.add(part('box', 0x35e0ff, 2.4, 0.06, 0.16, 0, 2.05, 0, 0, true)); g.add(part('box', 0xff4fd0, 2.4, 0.06, 0.16, 0, 1.05, 0, 0, true));
+      ob.hw = 1.2; ob.y0 = 0.95; ob.y1 = 2.2; ob.hd = 0.25; ob.zc = z - 0.4;
     } else if (kind === 'beam') { // firewall gate - slide under it
       for (i = -1; i <= 1; i += 2) { g.add(part('cyl', 0x2a2a60, 0.16, 2.7, 0.16, i * 1.15, 1.35, 0, 0.05)); g.add(part('sph', 0xff7a2a, 0.22, 0.22, 0.22, i * 1.15, 2.75, 0, 0, true)); }
       g.add(texBox(2.5, 1.2, 0.35, bmat(0x2a0a08), fireMat(), 0, 1.55, 0));
@@ -435,15 +461,12 @@
       ob.hw = 1.15; ob.y0 = 0.95; ob.y1 = 2.2; ob.hd = 0.3; ob.zc = z - 0.4;
     } else { // wall: a hover-truck or a giant pop-up ad - change lanes!
       var D = wallD, col = pick(BUS_COLORS);
-      if (D > 5) { // digital traffic: hover-bus
-        g.add(part('box', G.mat(0x2a2a6a), 2.0, 2.0, D, 0, 1.6, 0, 0.07));
-        g.add(part('box', col, 2.06, 0.22, D * 0.98, 0, 0.95, 0, 0, true));
-        for (i = -1; i <= 1; i += 2) g.add(part('box', 0x9ff6ff, 0.05, 0.7, D * 0.78, i * 1.02, 1.95, 0, 0, true));
-        g.add(part('box', 0x9ff6ff, 1.6, 0.7, 0.06, 0, 1.95, D / 2 + 0.01, 0, true));
-        for (i = -1; i <= 1; i += 2) g.add(part('sph', 0xffffff, 0.22, 0.14, 0.1, i * 0.7, 1.1, D / 2 + 0.02, 0, true));
-        for (i = -1; i <= 1; i += 2) g.add(part('box', 0xff2a4a, 0.4, 0.14, 0.08, i * 0.65, 1.15, -D / 2 - 0.02, 0, true));
-        var ug = new THREE.Mesh(GEO.box, beamMat(col)); ug.scale.set(2.3, 0.5, D + 0.4); ug.position.y = 0.3; g.add(ug);
-        g.add(part('box', 0x1a1a40, 1.8, 0.35, D * 0.9, 0, 0.55, 0));
+      if (D > 5) { // server row - a long wall of racks
+        g.add(part('box', G.mat(0x1c1c3c), 2.0, 2.6, D, 0, 1.45, 0, 0.07));
+        for (i = -1; i <= 1; i += 2) for (var q = 0; q < 3; q++) g.add(part('box', col, 0.05, 0.12, D * 0.9, i * 1.02, 0.6 + q * 0.8, 0, 0, true));
+        var fp = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.4), rackMat()); fp.position.set(0, 1.45, D / 2 + 0.02); g.add(fp);
+        g.add(part('box', col, 2.1, 0.12, D + 0.1, 0, 2.78, 0, 0, true));
+        var ug = new THREE.Mesh(GEO.box, beamMat(col)); ug.scale.set(2.3, 0.4, D + 0.4); ug.position.y = 0.2; g.add(ug);
       } else { // pop-up ad block
         g.add(texBox(2.0, 2.5, D, circuitMat(), circuitMat(), 0, 1.45, 0));
         var adm = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 2.4), windowMat('ad')); adm.position.set(0, 1.45, D / 2 + 0.02); g.add(adm);
