@@ -613,6 +613,31 @@
   var OUTFIT_PRICE = [0, 250, 400, 450, 550, 750];
   // "Try on": shows an item on the character before buying; nothing is bought or saved
   var pv = null;
+  // Little pictures of every outfit / hat for the shop (drawn once by a tiny second renderer, then cached)
+  var thumbCache = {}, TR = null, TS = null, TC = null, TL = [];
+  function thumbOf(kind, ci, val) {
+    var eq = save.equip[ci], oi = kind === 'outfit' ? val : eq.outfit, hat = kind === 'hat' ? val : (kind === 'outfit' ? 'none' : 'none');
+    var key = kind + ci + ':' + val + ':' + oi; if (thumbCache[key]) return thumbCache[key];
+    try {
+      if (!TR) {
+        TR = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); TR.setSize(128, 128, false); TR.setPixelRatio(1);
+        TR.outputColorSpace = renderer.outputColorSpace; TR.toneMapping = renderer.toneMapping; TR.toneMappingExposure = renderer.toneMappingExposure; TR.setClearColor(0x000000, 0);
+        TS = new THREE.Scene(); TC = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+        TS.add(new THREE.HemisphereLight(0xffffff, 0x7bbf6a, 1.5));
+        var d1 = new THREE.DirectionalLight(0xffffff, 1.6); d1.position.set(2, 4, 6); TS.add(d1);
+        var d2 = new THREE.DirectionalLight(0x35e0ff, 1.6); d2.position.set(-6, 3, -4); TS.add(d2);
+        var d3 = new THREE.DirectionalLight(0xff4fd0, 1.4); d3.position.set(6, 2, -4); TS.add(d3);
+      }
+      var m = G.buildCharacter(ci, oi, hat); if (kind === 'hat') m.setHat(val); m.update(0.016, 'idle', 9);
+      TS.add(m.root); m.root.updateMatrixWorld(true);
+      var bb = new THREE.Box3().setFromObject(m.root), h = bb.max.y - bb.min.y, cx = (bb.max.x + bb.min.x) / 2, cy, half;
+      if (kind === 'hat') { cy = bb.max.y - h * 0.2; half = h * 0.24; } else { cy = (bb.max.y + bb.min.y) / 2; half = h * 0.56; }
+      var dist = half / Math.tan(THREE.MathUtils.degToRad(15));
+      TC.position.set(cx, cy, bb.max.z + dist); TC.lookAt(cx, cy, 0);
+      TR.render(TS, TC); var url = TR.domElement.toDataURL('image/png');
+      TS.remove(m.root); G.disposeTree(m.root); thumbCache[key] = url; return url;
+    } catch (e) { return ''; }
+  }
   function previewItem(kind, val) {
     endPreview(); var eq = save.equip[sel];
     if (kind === 'outfit') { var o = eq.outfit; eq.outfit = val; buildModel(sel); eq.outfit = o; } else models[sel].setHat(val);
@@ -629,9 +654,9 @@
     for (i = 0; i < tabs.length; i++) tabs[i].classList.toggle('active', tabs[i].dataset.tab === shopTab);
     grid.innerHTML = '';
     var eq = save.equip[sel];
-    function card(title, desc, pips, btnHtml, btnClass, disabled, onclick, equipped, tryFn) {
+    function card(title, desc, pips, btnHtml, btnClass, disabled, onclick, equipped, tryFn, thumb) {
       var d = document.createElement('div'); d.className = 'item' + (equipped ? ' equipped' : '');
-      d.innerHTML = '<h4>' + title + '</h4><p>' + desc + '</p>';
+      d.innerHTML = (thumb ? '<img class="thumb" alt="" src="' + thumb + '">' : '') + '<h4>' + title + '</h4><p>' + desc + '</p>';
       if (pips) { var l = document.createElement('div'); l.className = 'lvl'; for (var k = 0; k < pips.max; k++) l.innerHTML += '<i class="' + (k < pips.lvl ? 'on' : '') + '"></i>'; d.appendChild(l); }
       var b = document.createElement('button'); b.className = 'btn ' + btnClass; b.innerHTML = btnHtml; if (disabled) b.disabled = true;
       b.onclick = function () { onclick(b); }; d.appendChild(b);
@@ -653,7 +678,7 @@
         on ? 'Equipped' : owned ? 'Equip' : 'Buy ' + coin + h.price, on ? 'purple' : owned ? 'blue' : 'green', on, function (btn) {
           if (!owned) { if (save.money < h.price) return denied(btn); save.money -= h.price; save.hats[h.id] = true; A.sfx.buy(); } else A.sfx.click();
           eq.hat = h.id; models[sel].setHat(h.id); writeSave(); refreshMoney(); renderShop();
-        }, on, owned ? null : function () { previewItem('hat', h.id); });
+        }, on, owned ? null : function () { previewItem('hat', h.id); }, h.id === 'none' ? '' : thumbOf('hat', sel, h.id));
     });
     else G.CHARS[sel].outfits.forEach(function (o, oi) {
       var key = sel + ':' + oi, owned = !!save.outfits[key], on = eq.outfit === oi, price = OUTFIT_PRICE[oi];
@@ -661,7 +686,7 @@
         on ? 'Wearing' : owned ? 'Wear' : 'Buy ' + coin + price, on ? 'purple' : owned ? 'blue' : 'green', on, function (btn) {
           if (!owned) { if (save.money < price) return denied(btn); save.money -= price; save.outfits[key] = true; A.sfx.buy(); } else A.sfx.click();
           eq.outfit = oi; buildModel(sel); writeSave(); refreshMoney(); renderShop();
-        }, on, owned ? null : function () { previewItem('outfit', oi); });
+        }, on, owned ? null : function () { previewItem('outfit', oi); }, thumbOf('outfit', sel, oi));
     });
   }
   function refreshShop() { if (mode === 'shop') renderShop(); }

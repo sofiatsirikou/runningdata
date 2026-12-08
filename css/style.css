@@ -99,6 +99,7 @@ button { font-family: inherit; cursor: pointer; border: 0; color: #fff; }
 .item { background: var(--panel2); border-radius: 16px; padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 4px; text-align: center; border: 3px solid transparent; }
 .item.equipped { border-color: var(--green); }
 .item h4 { margin: 0; font-size: 17px; }
+.item .thumb { width: 84px; height: 84px; margin: 0 auto -2px; display: block; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .35)); }
 .item p { margin: 0; font-size: 13px; opacity: .9; min-height: 2.5em; }
 .item .lvl { display: flex; gap: 3px; justify-content: center; }
 .item .lvl i { width: 14px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .25); }
