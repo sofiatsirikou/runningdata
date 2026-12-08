@@ -1,4 +1,4 @@
-# Wild Rush – 3D Cartoon Endless Runner
+# RunningData – 3D Cartoon Endless Runner
 
 Play in any browser (desktop or phone). Run through a neon Internet city: three original characters, three lanes, pop-up ads, firewalls, data cubes, security bots, coins and a shop.
 
