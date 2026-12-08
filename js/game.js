@@ -23,7 +23,11 @@
     jumpSpeed: 11.6,
     slideTime: 0.75,
     baseMagnet: 6,         // seconds (upgradeable in the shop)
-    scorePerCoin: 5        // each coin is worth this many score points
+    scorePerCoin: 5,       // each coin is worth this many score points
+    cupEvery: 30,          // a special cupcake appears every N seconds
+    cupTime: 10,           // how long a cupcake power lasts (seconds)
+    speedBoost: 1.35,      // purple cupcake: run speed multiplier (coins are also x2)
+    bikeJump: 1.6          // blue cupcake: motorbike jump is this much higher
   };
 
   /* ---------------- SAVE DATA (stored in the browser, nothing is uploaded) ---------------- */
@@ -59,7 +63,7 @@
   var sc = sun.shadow.camera; sc.left = -14; sc.right = 14; sc.top = 16; sc.bottom = -16; sc.near = 1; sc.far = 70;
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   scene.add(sun); scene.add(sun.target);
-  var world = new G.World(scene, camera, { hemi: hemi, sun: sun });
+  var world = new G.World(scene, camera, { hemi: hemi, sun: sun }); world.cupEvery = CONFIG.cupEvery;
 
   var isTouch = window.matchMedia && matchMedia('(pointer:coarse)').matches;
   if (save.set.quality === null) save.set.quality = isTouch ? 'low' : 'high';
@@ -200,12 +204,12 @@
     var def = G.CHARS[save.char], eq = save.equip[save.char], m = models[save.char], wp = new THREE.Vector3();
     m.root.getWorldPosition(wp);
     P = { def: def, char: G.buildCharacter(save.char, eq.outfit, eq.hat), lane: 1, prevLane: 1, x: 0, tx: 0, y: 0, vy: 0, z: ambZ, onGround: true, sliding: false, slideT: 0,
-      shield: save.up.shield > 0, magnetT: 0, magnetMax: CONFIG.baseMagnet + 2.5 * save.up.magnet, invuln: 0, stumbleT: 0, jumpBuf: 0, slideBuf: false,
+      shield: save.up.shield > 0, godT: 0, speedT: 0, bikeT: 0, bike: null, magnetT: 0, magnetMax: CONFIG.baseMagnet + 2.5 * save.up.magnet, invuln: 0, stumbleT: 0, jumpBuf: 0, slideBuf: false,
       coinMul: (1 + 0.2 * save.up.coin) * (def.coin || 1), jumpMul: def.jump || 1, laneMul: def.lane || 1 };
     scene.add(P.char.root);
     P.bubble = new THREE.Mesh(new THREE.SphereGeometry(1.15, 20, 14), new THREE.MeshBasicMaterial({ color: 0x35c2ff, transparent: true, opacity: 0.28, depthWrite: false }));
     P.bubble.position.y = 0.95; P.char.root.add(P.bubble); P.bubble.visible = P.shield;
-    R = { t: 0, dist: 0, startZ: ambZ, coinPts: 0, money: 0, score: 0, speed: ambSpeed, diff: 0, cause: '', bumpT: 0, slowT: 0, combo: 0, comboT: 0, dieT: 0, cams: 0 };
+    R = { t: 0, dist: 0, startZ: ambZ, coinPts: 0, money: 0, score: 0, speed: ambSpeed, diff: 0, cause: '', bumpT: 0, slowT: 0, combo: 0, comboT: 0, dieT: 0, cams: 0, cupN: 0 };
     var types = G.ENEMY_TYPES.slice().sort(function () { return Math.random() - 0.5; });
     EN = { list: [G.buildEnemy(types[0]), G.buildEnemy(types[1])], x: [0, 0], gap: 18, gapT: 5, state: 'chase', stateT: 0, timer: 9, lead: 0, lockX: 0, second: false };
     EN.list.forEach(function (e) { scene.add(e.root); e.root.rotation.y = PI; });
@@ -218,10 +222,10 @@
     P.char.root.position.copy(wp); P.char.root.scale.setScalar(IN.s0); P.char.root.rotation.y = IN.ry0;
   }
   function cleanupRun() {
-    if (P) { scene.remove(P.char.root); G.disposeTree(P.char.root); P = null; }
+    if (P) { if (P.bike) { scene.remove(P.bike); G.disposeTree(P.bike); } scene.remove(P.char.root); G.disposeTree(P.char.root); P = null; }
     if (EN) { EN.list.forEach(function (e) { scene.remove(e.root); G.disposeTree(e.root); }); EN = null; }
     warnMesh.visible = false; $('warn').classList.remove('show');
-    ['pw-magnet', 'pw-shield'].forEach(function (id) { $(id).classList.remove('on'); });
+    ['pw-magnet', 'pw-shield', 'pw-god', 'pw-fast', 'pw-bike'].forEach(function (id) { $(id).classList.remove('on'); });
     stage.visible = true; world.clear();
   }
   function resetToShowcase(m) {
@@ -349,6 +353,7 @@
     }
   }
   function caught() {
+    if (P.godT > 0) { EN.state = 'recover'; EN.stateT = 1.0; world.burst(P.x, 1, P.z, 0xff5fb5, 16, 6); return; }
     if (P.shield) {
       P.shield = false; P.bubble.visible = false; P.invuln = 1.6; A.sfx.shieldPop(); shake = 0.4; toast('Shield blocked the monster!', 1400);
       world.burst(P.x, 1, P.z, 0x35c2ff, 16, 6); EN.state = 'recover'; EN.stateT = 1.0; return;
@@ -357,6 +362,7 @@
   }
   function onHit(h) {
     var ob = h.ob;
+    if (P.godT > 0) { world.removeObstacle(ob); world.burst(P.x, 1, P.z - 0.5, 0xff5fb5, 14, 6); A.sfx.bump(); return; }
     if (P.invuln > 0) return;
     if (P.shield) {
       P.shield = false; P.bubble.visible = false; P.invuln = 1.4; world.removeObstacle(ob);
@@ -377,13 +383,44 @@
     EN.state = 'chase'; EN.gapT = 1.7; $('warn').classList.remove('show'); warnMesh.visible = false;
     if (!EN.list[1].root.visible) EN.list[1].root.visible = false;
   }
+  function buildBike() {
+    var g = new THREE.Group(), M = function (c, e) { return G.mat(c, e ? { emissive: e } : undefined); };
+    function mk(geo, mat, x, y, z, sx, sy, sz) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (sx) m.scale.set(sx, sy, sz); g.add(m); return m; }
+    var wheels = [];
+    [-0.8, 0.8].forEach(function (z) {
+      var w = new THREE.Group(); w.position.set(0, 0.4, z); g.add(w); wheels.push(w);
+      var tire = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.12, 8, 18), M(0x1a1a2e)); tire.rotation.y = PI / 2; w.add(tire);
+      var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.16, 10), M(0x9ff6ff, 0x1a6a7a)); hub.rotation.z = PI / 2; w.add(hub);
+      var sp = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.6, 0.05), M(0xffffff)); w.add(sp);
+    });
+    mk(new THREE.BoxGeometry(0.34, 0.3, 1.5), M(0x2f7bff, 0x0e2f7a), 0, 0.62, 0);
+    mk(new THREE.SphereGeometry(0.32, 12, 8), M(0x3fa9ff, 0x0e3f7a), 0, 0.88, -0.2, 1, 0.8, 1.5);
+    mk(new THREE.BoxGeometry(0.36, 0.1, 0.55), M(0x222233), 0, 0.84, 0.35);
+    mk(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 6), M(0xcfd8dc), 0, 0.9, -0.62).rotation.z = PI / 2;
+    mk(new THREE.BoxGeometry(0.1, 0.5, 0.1), M(0xcfd8dc), 0, 0.62, -0.7).rotation.x = -0.3;
+    mk(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff6a0 }), 0, 0.98, -0.78);
+    mk(new THREE.BoxGeometry(0.34, 0.08, 1.6), new THREE.MeshBasicMaterial({ color: 0x35e0ff }), 0, 0.14, 0);
+    mk(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 8), M(0x9aa5b1), 0.22, 0.45, 0.85).rotation.x = PI / 2;
+    g.userData.wheels = wheels; return g;
+  }
+  function startBike() {
+    P.bikeT = CONFIG.cupTime; P.jumpMul = (P.def.jump || 1) * CONFIG.bikeJump;
+    if (!P.bike) { P.bike = buildBike(); scene.add(P.bike); }
+  }
+  function stopBike() {
+    P.bikeT = 0; P.jumpMul = P.def.jump || 1;
+    if (P.bike) { world.burst(P.x, 0.5, P.z, 0x3fa9ff, 14, 5); scene.remove(P.bike); G.disposeTree(P.bike); P.bike = null; }
+  }
   function onPick(it) {
     var S = A.sfx;
     if (it.type === 'coin' || it.type === 'cash') {
-      R.coinPts += it.value; R.money += it.value * P.coinMul; R.comboT = 0.7;
+      R.coinPts += it.value; R.money += it.value * P.coinMul * (P.speedT > 0 ? 2 : 1); R.comboT = 0.7;
       if (it.type === 'cash') { S.cash(); world.burst(it.x, it.y, it.z, 0x3fd16a, 12, 5, 0.14); } else { S.coin(R.combo); R.combo++; world.burst(it.x, it.y, it.z, 0xffd23f, 5, 3); }
       var p = $('hud-money-pill'); if (time - lastBump > 0.12) { lastBump = time; p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); }
     } else if (it.type === 'magnet') { P.magnetT = P.magnetMax; S.power(); toast('Coin Magnet!', 1200); world.burst(it.x, it.y, it.z, 0xff4d4d, 14, 5); }
+    else if (it.type === 'cup_pink') { P.godT = CONFIG.cupTime; S.power(); toast('Pink cupcake: INVINCIBLE for ' + CONFIG.cupTime + 's!', 1800); world.burst(it.x, it.y, it.z, 0xff5fb5, 22, 6); }
+    else if (it.type === 'cup_purple') { P.speedT = CONFIG.cupTime; S.power(); toast('Purple cupcake: SPEED + double coins!', 1800); world.burst(it.x, it.y, it.z, 0xa45bff, 22, 6); }
+    else if (it.type === 'cup_blue') { startBike(); S.power(); toast('Blue cupcake: MOTORBIKE! Jump high!', 1800); world.burst(it.x, it.y, it.z, 0x3fa9ff, 22, 6); }
     else { P.shield = true; P.bubble.visible = true; S.power(); toast('Shield!', 1200); world.burst(it.x, it.y, it.z, 0x35c2ff, 14, 5); }
   }
 
@@ -403,18 +440,22 @@
     if (P.invuln > 0) P.invuln -= dt;
     if (P.stumbleT > 0) P.stumbleT -= dt;
     var st = P.stumbleT > 0 ? 'stumble' : !P.onGround ? 'jump' : P.sliding ? 'slide' : 'run';
-    P.char.root.position.set(P.x, P.y, P.z);
+    var ride = P.bike ? 0.42 : 0;
+    P.char.root.position.set(P.x, P.y + ride, P.z);
     P.char.root.rotation.set(0, PI + (P.tx - P.x) * 0.14, (P.x - P.tx) * 0.07);
+    if (P.bike) { P.bike.position.set(P.x, P.y, P.z); P.bike.rotation.set(!P.onGround ? -P.vy * 0.015 : 0, (P.tx - P.x) * 0.14, (P.x - P.tx) * 0.1); P.bike.userData.wheels.forEach(function (w) { w.rotation.x -= dt * R.speed * 2.6; }); if (P.onGround && Math.random() < 0.5) world.burst(P.x + 0.2, 0.3, P.z + 1.0, 0x9ff6ff, 1, 2, 0.08); }
     P.char.root.scale.setScalar(1);
-    P.char.update(dt, mode === 'dying' ? 'fall' : st, 9 + R.speed * 0.22);
-    if (P.bubble.visible) { P.bubble.scale.setScalar(1 + Math.sin(time * 6) * 0.03); P.bubble.material.opacity = P.invuln > 0 ? 0.12 + 0.12 * Math.sin(time * 30) : 0.28; }
-    P.char.root.visible = !(P.invuln > 0 && !P.shield && mode === 'play' && Math.sin(time * 40) > 0.4);
+    P.char.update(dt, mode === 'dying' ? 'fall' : (P.bike && st === 'run') ? 'idle' : st, 9 + R.speed * 0.22);
+    var gl = P.godT > 0; if (gl || P.shield) { P.bubble.visible = true; P.bubble.material.color.setHex(gl ? 0xff5fb5 : 0x35c2ff); } else P.bubble.visible = false;
+    if (P.bubble.visible) { P.bubble.scale.setScalar(1 + Math.sin(time * 6) * 0.03); P.bubble.material.opacity = (P.invuln > 0 || (gl && P.godT < 2 && Math.sin(time * 24) > 0)) ? 0.1 : (gl ? 0.34 : 0.28); }
+    P.char.root.visible = !(P.invuln > 0 && !P.shield && !gl && mode === 'play' && Math.sin(time * 40) > 0.4);
   }
 
   function updatePlay(dt) {
     R.t += dt; R.diff = clamp(R.dist / 3600, 0, 1);
     var target = Math.min(CONFIG.maxSpeed, CONFIG.startSpeed + R.t * CONFIG.speedGain);
     if (R.slowT > 0) { R.slowT -= dt; target *= 0.7; }
+    if (P.speedT > 0) target *= CONFIG.speedBoost;
     R.speed += (target - R.speed) * damp(dt, 3);
     P.z -= R.speed * dt; R.dist = R.startZ - P.z;
     if (R.bumpT > 0) R.bumpT -= dt;
@@ -425,6 +466,10 @@
     var hit = world.checkHit(P.x, P.y, h, P.z); if (hit) onHit(hit);
     if (mode !== 'play') return;
     if (P.magnetT > 0) P.magnetT -= dt;
+    if (P.godT > 0) P.godT -= dt;
+    if (P.speedT > 0) { P.speedT -= dt; if (Math.random() < 0.6) world.burst(P.x, 0.9, P.z + 0.8, 0xa45bff, 1, 3, 0.1); }
+    if (P.bikeT > 0) { P.bikeT -= dt; if (P.bikeT <= 0) stopBike(); }
+    if (world.cupN !== R.cupN) { R.cupN = world.cupN; toast('A cupcake is ahead!', 1500); }
     world.collect(P.x, P.y, h, P.z, P.magnetT > 0, dt, onPick);
     updateEnemies(dt); if (mode !== 'play') return;
     updateEnemyPositions(dt);
@@ -467,6 +512,7 @@
     var mg = $('pw-magnet'), sh = $('pw-shield');
     mg.classList.toggle('on', P.magnetT > 0); if (P.magnetT > 0) mg.querySelector('i').style.width = (P.magnetT / P.magnetMax * 100) + '%';
     sh.classList.toggle('on', P.shield);
+    [['pw-god', P.godT], ['pw-fast', P.speedT], ['pw-bike', P.bikeT]].forEach(function (q) { var e = $(q[0]); e.classList.toggle('on', q[1] > 0); if (q[1] > 0) e.querySelector('i').style.width = (q[1] / CONFIG.cupTime * 100) + '%'; });
   }
 
   function updateDying(dt) {

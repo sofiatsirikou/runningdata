@@ -53,7 +53,7 @@
     this.lowQ = false; this.dist = 0; this.themeIdx = 0; this.time = 0;
     this.cur = { skyTop: C(0), skyBot: C(0), fog: C(0), grass: C(0), track: C(0), curb: C(0), hemiSky: C(0), hemiGround: C(0), sunC: C(0), cloud: C(0), disc: C(0), hemiI: 1, sunI: 1, stars: 0 };
     this.obstacles = []; this.items = []; this.pool = { coin: [], cash: [] }; this.particles = []; this.tiles = [];
-    this.nextRowZ = -60; this.prevEndZ = -20; this.prevLane = 1; this.nextPowerAt = 350; this.diff = 0; this.curSpeed = 20; this.combo = 0;
+    this.cupT = 0; this.cupEvery = 30; this.cupLane = -1; this.cupN = 0; this.nextRowZ = -60; this.prevEndZ = -20; this.prevLane = 1; this.nextPowerAt = 350; this.diff = 0; this.curSpeed = 20; this.combo = 0;
     this.winMats = {};
     this._buildSky(); this._buildGround(); this._buildClouds(); this._buildHills(); this._buildMotes(); this._buildParticles();
     for (var i = 0; i < NT; i++) { var g = new THREE.Group(); this.root.add(g); this.tiles.push({ z: 0, group: g }); }
@@ -473,6 +473,18 @@
       var arch = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.11, 10, 20, PI), G.mat(0xff3b4a, { emissive: 0x500000 })); arch.position.y = -0.05; g.add(arch);
       [-1, 1].forEach(function (s) { var t = part('cyl', 0xf1f1f1, 0.11, 0.2, 0.11, s * 0.3, -0.07, 0); g.add(t); });
       g.scale.setScalar(1.5);
+    } else if (type.indexOf('cup_') === 0) { // special cupcakes: pink = shield, purple = speed + 2x coins, blue = motorbike
+      var CC = { cup_pink: [0xff5fb5, 0xffd0e8, 0x7a1f55], cup_purple: [0xa45bff, 0xe0c8ff, 0x421a7a], cup_blue: [0x3fa9ff, 0xcfeaff, 0x0e3f7a] }[type];
+      var wr = part('cone', G.mat(CC[1]), 0.36, 0.38, 0.36, 0, -0.16, 0, 0.03); wr.rotation.x = PI; g.add(wr);
+      for (var ws = 0; ws < 6; ws++) { var st = part('box', G.mat(CC[0]), 0.05, 0.3, 0.02, Math.sin(ws * 1.05) * 0.26, -0.16, Math.cos(ws * 1.05) * 0.26); st.rotation.y = ws * 1.05; g.add(st); }
+      g.add(part('sph', G.mat(CC[0], { emissive: CC[2] }), 0.4, 0.2, 0.4, 0, 0.06, 0, 0.03));
+      g.add(part('sph', G.mat(CC[0], { emissive: CC[2] }), 0.3, 0.17, 0.3, 0, 0.23, 0, 0.03));
+      g.add(part('sph', G.mat(CC[0], { emissive: CC[2] }), 0.19, 0.15, 0.19, 0, 0.38, 0, 0.03));
+      g.add(part('sph', G.mat(0xff2a3a, { emissive: 0x6a0a14 }), 0.08, 0.08, 0.08, 0, 0.52, 0));
+      for (var sp = 0; sp < 7; sp++) g.add(part('box', 0xffffff, 0.03, 0.03, 0.07, Math.sin(sp * 2.3) * 0.28, 0.1 + (sp % 3) * 0.12, Math.cos(sp * 2.3) * 0.28, 0, true));
+      var halo = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 6, 28), new THREE.MeshBasicMaterial({ color: CC[0], transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(halo); it.ring = halo;
+      var bm = new THREE.Mesh(GEO.cyl, new THREE.MeshBasicMaterial({ color: CC[0], transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false })); bm.scale.set(0.45, 7, 0.45); bm.position.y = 3.2; g.add(bm);
+      g.scale.setScalar(1.7); it.big = true;
     } else { // shield
       g.add(part('dode', G.mat(0x35c2ff, { emissive: 0x0a4a70 }), 0.42, 0.5, 0.42, 0, 0, 0, 0.04));
       var ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.04, 6, 24), G.basic(0xbff0ff)); g.add(ring); it.ring = ring;
@@ -492,6 +504,25 @@
   /* =====================================================================
      SPAWNER - makes one "row" of obstacles + a coin trail leading to it
      ===================================================================== */
+  /* every cupSeconds a special cupcake appears in a different lane than last time */
+  P._spawnCupcake = function (pz) {
+    var types = ['cup_pink', 'cup_purple', 'cup_blue'], type = pick(types), lanes = [0, 1, 2].filter(function (l) { return l !== this.cupLane; }, this), i, j, k;
+    lanes.sort(function () { return Math.random() - 0.5; });
+    var zoffs = [95, 80, 65, 110];
+    for (j = 0; j < zoffs.length; j++) {
+      var z = pz - zoffs[j];
+      for (i = 0; i < lanes.length; i++) {
+        var L = lanes[i], clash = false;
+        for (k = 0; k < this.obstacles.length; k++) { var ob = this.obstacles[k]; if (ob.lane === L && Math.abs(ob.zc - z) < ob.hd + 6) { clash = true; break; } }
+        if (clash) continue;
+        for (k = this.items.length - 1; k >= 0; k--) { var it = this.items[k]; if ((it.type === 'coin' || it.type === 'cash') && Math.abs(it.z - z) < 3.5 && Math.abs(it.x - LANES[L]) < 1.2) this._removeItem(k); }
+        this._addItem(type, LANES[L], 0.95, z);
+        this.cupLane = L; this.cupN++; this.cupLast = { type: type, lane: L };
+        return true;
+      }
+    }
+    return false;
+  };
   P._pickOther = function (d) {
     var wallP = d < 0.08 ? 0 : 0.14 + 0.36 * d, r = Math.random();
     if (r < wallP) return 'wall';
@@ -552,7 +583,7 @@
   };
   P.reset = function (pz, fullRebuild) {
     this.clear();
-    this.nextRowZ = pz - 75; this.prevEndZ = pz - 25; this.prevLane = 1; this.nextPowerAt = 350; this.combo = 0;
+    this.nextRowZ = pz - 75; this.prevEndZ = pz - 25; this.prevLane = 1; this.nextPowerAt = 350; this.combo = 0; this.cupT = 0; this.cupLane = -1; this.cupN = 0;
     if (fullRebuild) { this.dist = 0; this.applyTheme(0); this.rebuildTiles(pz); }
   };
 
@@ -592,7 +623,7 @@
     }
     for (i = 0; i < this.clouds.length; i++) { c = this.clouds[i]; if (c.position.z > pz + 90) { c.position.z -= 460; c.position.x = (Math.random() < 0.5 ? -1 : 1) * (30 + Math.random() * 130); } }
     for (i = 0; i < this.hills.length; i++) { c = this.hills[i]; if (c.position.z > pz + 90) { c.position.z -= 494; c.position.x = (Math.random() < 0.5 ? -1 : 1) * (75 + Math.random() * 130); } }
-    if (active) while (this.nextRowZ > pz - SPAWN_AHEAD) this._spawnRow();
+    if (active) { while (this.nextRowZ > pz - SPAWN_AHEAD) this._spawnRow(); this.cupT += dt; if (this.cupT >= this.cupEvery && this._spawnCupcake(pz)) this.cupT = 0; }
     // moving barrels + cleanup
     for (i = this.obstacles.length - 1; i >= 0; i--) {
       var ob = this.obstacles[i];
